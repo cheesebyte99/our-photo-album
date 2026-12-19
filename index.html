@@ -1213,7 +1213,7 @@
 
     <section class="panel" id="panel-push">
       <h3>🔔 알림</h3>
-      <p class="panel-note">함께 쓰는 앨범에서 상대가 추억을 담거나 사진을 올리면, 그리고 기념일이 다가오면 알려 드려요.</p>
+      <p class="panel-note">함께 쓰는 앨범에서 상대가 추억을 담거나 사진을 올리면, 기념일이 다가오면, 그리고 지난해 같은 날의 추억이 있으면 알려 드려요.</p>
       <label class="set-row">
         <span><span class="lbl">알림 받기</span><span class="sub">이 기기로 이 앨범의 알림을 받아요</span></span>
         <input id="push-toggle" class="switch" type="checkbox">
@@ -1227,8 +1227,12 @@
         <span><span class="lbl">기념일 알림</span><span class="sub">100일·n주년·결혼기념일의 당일·하루 전·일주일 전</span></span>
         <input id="push-anniv" class="switch" type="checkbox" checked>
       </label>
+      <label class="set-row" id="row-push-memory">
+        <span><span class="lbl">「N년 전 오늘」 알림</span><span class="sub">1년 전·2년 전… 같은 날 담은 추억이 있으면 그날 아침에</span></span>
+        <input id="push-memory" class="switch" type="checkbox" checked>
+      </label>
       <label class="set-row" id="row-push-time">
-        <span><span class="lbl">기념일 알림 시간</span><span class="sub">이 시각에 기념일 알림이 와요</span></span>
+        <span><span class="lbl">기념일·추억 알림 시간</span><span class="sub">이 시각에 기념일과 「N년 전 오늘」 알림이 와요</span></span>
         <input id="push-time" class="input" type="time" step="300" value="09:00">
       </label>
     </section>
@@ -1572,6 +1576,8 @@
     pushStatus: $('#push-status'),
     pushChange: $('#push-change'),
     pushAnniv: $('#push-anniv'),
+    pushMemory: $('#push-memory'),
+    rowPushMemory: $('#row-push-memory'),
     pushTime: $('#push-time'),
     rowPushChange: $('#row-push-change'),
     rowPushAnniv: $('#row-push-anniv'),
@@ -3853,13 +3859,14 @@
   }
 
   function readPushSettings() {
-    const out = { enabled: false, remindTime: '09:00', changeAlerts: true, annivAlerts: true };
+    const out = { enabled: false, remindTime: '09:00', changeAlerts: true, annivAlerts: true, memoryAlerts: true };
     try {
       const raw = JSON.parse(localStorage.getItem(PUSH_KEY) || '{}');
       if (typeof raw.enabled === 'boolean') out.enabled = raw.enabled;
       if (/^([01]\d|2[0-3]):[0-5]\d$/.test(raw.remindTime || '')) out.remindTime = raw.remindTime;
       if (typeof raw.changeAlerts === 'boolean') out.changeAlerts = raw.changeAlerts;
       if (typeof raw.annivAlerts === 'boolean') out.annivAlerts = raw.annivAlerts;
+      if (typeof raw.memoryAlerts === 'boolean') out.memoryAlerts = raw.memoryAlerts;
     } catch (e) {}
     return out;
   }
@@ -3989,6 +3996,7 @@
       enabled: true,
       changeAlerts: set.changeAlerts,
       annivAlerts: set.annivAlerts,
+      memoryAlerts: set.memoryAlerts,
       remindTime: set.remindTime,
       tz: String(tz).slice(0, 64),
       name: oneLine(profile.nickname).slice(0, MAX_AUTHOR),
@@ -4040,13 +4048,17 @@
     el.pushToggle.checked = set.enabled;
     el.pushChange.checked = set.changeAlerts;
     el.pushAnniv.checked = set.annivAlerts;
+    el.pushMemory.checked = set.memoryAlerts;
     syncInput(el.pushTime, set.remindTime);
     el.pushChange.disabled = !set.enabled;
     el.pushAnniv.disabled = !set.enabled;
-    el.pushTime.disabled = !set.enabled || !set.annivAlerts;
+    el.pushMemory.disabled = !set.enabled;
+    const timed = set.annivAlerts || set.memoryAlerts;
+    el.pushTime.disabled = !set.enabled || !timed;
     el.rowPushChange.classList.toggle('off', !set.enabled);
     el.rowPushAnniv.classList.toggle('off', !set.enabled);
-    el.rowPushTime.classList.toggle('off', !set.enabled || !set.annivAlerts);
+    el.rowPushMemory.classList.toggle('off', !set.enabled);
+    el.rowPushTime.classList.toggle('off', !set.enabled || !timed);
     if (!set.enabled) setPushStatus('', '');
   }
 
@@ -4228,6 +4240,7 @@
     el.pushToggle.addEventListener('change', () => updatePushSetting({ enabled: el.pushToggle.checked }, true));
     el.pushChange.addEventListener('change', () => updatePushSetting({ changeAlerts: el.pushChange.checked }, false));
     el.pushAnniv.addEventListener('change', () => updatePushSetting({ annivAlerts: el.pushAnniv.checked }, false));
+    el.pushMemory.addEventListener('change', () => updatePushSetting({ memoryAlerts: el.pushMemory.checked }, false));
     el.pushTime.addEventListener('change', () => {
       const v = String(el.pushTime.value || '');
       if (/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) updatePushSetting({ remindTime: v }, false);
